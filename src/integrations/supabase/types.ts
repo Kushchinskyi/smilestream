@@ -1,4 +1,5 @@
 export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
+import type { VideoCandidate } from "@/lib/video-candidates";
 
 import type {
   VideoCategory,
@@ -21,6 +22,7 @@ export type Database = {
   };
   public: {
     Tables: {
+      video_candidates: TaxonomyTable<VideoCandidate>;
       video_categories: TaxonomyTable<VideoCategory>;
       video_content_formats: TaxonomyTable<DictionaryEntry>;
       video_tags: TaxonomyTable<VideoTag>;

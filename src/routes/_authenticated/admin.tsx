@@ -20,6 +20,7 @@ import { AudioSettingsPanel } from "@/components/AudioSettingsPanel";
 import { MusicProfilesPanel } from "@/components/MusicProfilesPanel";
 import { ProfessionalVideoLibrary } from "@/components/ProfessionalVideoLibrary";
 import { TaxonomyDictionary } from "@/components/TaxonomyDictionary";
+import { VideoCandidateCatalog } from "@/components/VideoCandidateCatalog";
 import { deleteVideoRecords } from "@/lib/video-taxonomy-api";
 import { VideoEditor, type VideoDraft } from "@/components/VideoEditor";
 import { ScreenLibrary } from "@/components/ScreenLibrary";
@@ -360,6 +361,9 @@ function AdminPage() {
             />
           )}
           {lastSync && section === "classification" && <TaxonomyDictionary videos={videos} />}
+          {lastSync && section === "candidates" && (
+            <VideoCandidateCatalog onDirtyChange={setAdDirty} />
+          )}
           {lastSync && section === "audio" && (
             <AudioSettingsPanel
               settings={audio}

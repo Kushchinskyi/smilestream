@@ -1,0 +1,43 @@
+-- Disposable staging fixtures only. NEVER execute against production.
+begin;
+create function pg_temp.assert_candidate(ok boolean,msg text) returns void language plpgsql as $$begin if ok is distinct from true then raise exception '%',msg;end if;end$$;
+insert into auth.users(id,email) values('f02d0000-0000-4000-8000-000000000001','candidate-admin@example.invalid'),('f02d0000-0000-4000-8000-000000000002','candidate-user@example.invalid');
+insert into public.user_roles(user_id,role) values('f02d0000-0000-4000-8000-000000000001','admin') on conflict do nothing;
+delete from public.user_roles where user_id='f02d0000-0000-4000-8000-000000000002';
+insert into public.videos(id,title,url,duration_seconds,sort_order,is_active,is_test) values('f02d0000-0000-4000-8000-000000000021','Candidate isolation fixture','https://example.invalid/already-live.mp4',10,99993,true,true);
+insert into public.video_candidates(id,title,source_url,source_name,category_id) select 'f02d0000-0000-4000-8000-000000000099','RLS fixture','https://example.invalid/rls','Test',id from public.video_categories limit 1;
+create temp table candidate_baseline as select count(*) n from public.videos;
+select set_config('test.candidate_category',(select id::text from public.video_categories limit 1),true);
+set local role anon;
+do $$begin begin perform count(*) from public.video_candidates;raise exception 'anon read allowed';exception when insufficient_privilege then null;end;end$$;
+reset role;
+select set_config('request.jwt.claims','{"sub":"f02d0000-0000-4000-8000-000000000002","role":"authenticated"}',true);
+set local role authenticated;
+select pg_temp.assert_candidate((select count(*)=0 from public.video_candidates),'ordinary user read denied');
+do $$declare n int;begin
+ begin insert into public.video_candidates(title,source_url,source_name,category_id) values('Forbidden','https://example.invalid/forbidden','Test',current_setting('test.candidate_category')::uuid);raise exception 'normal insert allowed';exception when insufficient_privilege then null;end;
+ update public.video_candidates set description='forbidden';get diagnostics n=row_count;if n<>0 then raise exception 'normal update allowed';end if;
+ delete from public.video_candidates;get diagnostics n=row_count;if n<>0 then raise exception 'normal delete allowed';end if;
+end$$;
+reset role;
+select set_config('request.jwt.claims','{"sub":"f02d0000-0000-4000-8000-000000000001","role":"authenticated"}',true);
+set local role authenticated;
+insert into public.video_candidates(id,title,source_url,source_name,category_id) select 'f02d0000-0000-4000-8000-000000000011','Fixture scan','https://youtu.be/AbCdEfGhI12?si=tracking','Fixture source',id from public.video_categories where slug='diagnostics';
+select pg_temp.assert_candidate((select source_identity='youtube:AbCdEfGhI12' from public.video_candidates where id='f02d0000-0000-4000-8000-000000000011'),'normalized identity');
+do $$begin
+ begin insert into public.video_candidates(title,source_url,source_name,category_id) select 'Already live','https://example.invalid/already-live.mp4','Test',id from public.video_categories where slug='digital';raise exception 'existing library duplicate allowed';exception when raise_exception then if sqlerrm='existing library duplicate allowed' then raise;end if;end;
+ begin insert into public.video_candidates(title,source_url,source_name,category_id) select 'Duplicate','https://www.youtube.com/shorts/AbCdEfGhI12','Test',id from public.video_categories where slug='digital';raise exception 'duplicate allowed';exception when unique_violation then null;end;
+ begin update public.video_candidates set import_status='ready_for_import' where id='f02d0000-0000-4000-8000-000000000011';raise exception 'unlicensed import allowed';exception when check_violation then null;end;
+ begin update public.video_candidates set license_status='cleared' where id='f02d0000-0000-4000-8000-000000000011';raise exception 'unsupported rights allowed';exception when check_violation then null;end;
+ begin update public.video_candidates set width=1920 where id='f02d0000-0000-4000-8000-000000000011';raise exception 'incomplete dimensions';exception when check_violation then null;end;
+end$$;
+update public.video_candidates set description='Edited',category_id=(select id from public.video_categories where slug='digital'),relevance_status='rejected',is_archived=true where id='f02d0000-0000-4000-8000-000000000011';
+select pg_temp.assert_candidate(exists(select 1 from public.video_candidates where is_archived and description='Edited' and category_id=(select id from public.video_categories where slug='digital')),'edit reject and archive');
+update public.video_candidates set is_archived=false,relevance_status='matched',license_status='cleared',rights_holder_verified=true,storage_allowed=true,public_playback_allowed=true,multi_clinic_allowed=true,license_evidence='STAGING disposable simulated permission, NOT a real licence',tv_status='ready',import_status='ready_for_import' where id='f02d0000-0000-4000-8000-000000000011';
+select pg_temp.assert_candidate(exists(select 1 from public.video_candidates where import_status='ready_for_import' and imported_video_id is null),'approved queue does not create video');
+do $$begin begin update public.video_candidates set import_status='imported' where id='f02d0000-0000-4000-8000-000000000011';raise exception 'fake import allowed';exception when check_violation then null;end;end$$;
+delete from public.video_candidates where id='f02d0000-0000-4000-8000-000000000011';
+reset role;
+select pg_temp.assert_candidate((select count(*) from public.videos)=(select n from candidate_baseline),'live library unchanged');
+rollback;
+select 'PASS: candidate RLS, canonical duplicates, edit/category/archive, rights and import gates, nullable metadata, live video isolation' result;

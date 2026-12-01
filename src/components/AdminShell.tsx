@@ -17,6 +17,7 @@ import "@/admin.css";
 export const SECTIONS = [
   { id: "overview", label: "Огляд", icon: LayoutDashboard },
   { id: "videos", label: "Відеотека", icon: Library },
+  { id: "candidates", label: "Відеокандидати", icon: Library },
   { id: "classification", label: "Категорії та теги", icon: Tags },
   { id: "ads", label: "Реклама", icon: Megaphone },
   { id: "audio", label: "Музика та звук", icon: Music2 },

@@ -1349,3 +1349,42 @@
   width: 100%;
   min-height: 70px;
 }
+.candidate-list {
+  display: grid;
+  gap: 16px;
+}
+.candidate-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 190px;
+  gap: 24px;
+  padding: 22px 0;
+  border-top: 1px solid var(--admin-border, #e2e8eb);
+}
+.candidate-card h2 {
+  font-size: 19px;
+  margin: 8px 0;
+}
+.candidate-card p {
+  overflow-wrap: anywhere;
+}
+.candidate-card small,
+.candidate-card details {
+  color: #526b74;
+}
+.candidate-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: stretch;
+}
+.candidate-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 12px 0;
+}
+@media (max-width: 760px) {
+  .candidate-card {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
